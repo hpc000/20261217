@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>數學書店｜簡單加減法挑戰</title>
+  <style>
+    /* 卡片與作答按鈕樣式 */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #ffeef4, #e7f0ff);
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: #222;
+    }
+
+    .card {
+      width: 92%;
+      max-width: 440px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      color: #c92a6d;
+    }
+
+    .progress {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 18px;
+    }
+
+    .question-box {
+      font-size: 38px;
+      font-weight: 800;
+      background: #fff5f8;
+      border: 2px solid #ffc2d4;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .opt-btn {
+      padding: 14px;
+      font-size: 22px;
+      font-weight: 700;
+      border: 2px solid #d0d7de;
+      border-radius: 12px;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .opt-btn:hover {
+      background: #ffe3ec;
+      border-color: #ff75a0;
+      transform: translateY(-2px);
+    }
+
+    #feedback {
+      min-height: 26px;
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📘 數學書店加減法</h1>
+    <div id="progress" class="progress">第 1 / 3 題｜目前得分：0</div>
+    <div id="question-text" class="question-box">載入題目中...</div>
+    <div id="options-box" class="options"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 產生簡單加減法題目與選項
+    // =========================================================
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateProblems(count = 3) {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const isAdd = Math.random() < 0.5;
+        let a, b, answer, expr;
+
+        if (isAdd) {
+          a = randInt(1, 15);
+          b = randInt(1, 14);
+          answer = a + b;
+          expr = `${a} + ${b} = ?`;
+        } else {
+          a = randInt(6, 20);
+          b = randInt(1, a - 1);
+          answer = a - b;
+          expr = `${a} - ${b} = ?`;
+        }
+
+        const choiceSet = new Set([answer]);
+        while (choiceSet.size < 4) {
+          const offset = randInt(-4, 4);
+          const candidate = Math.max(0, answer + offset);
+          choiceSet.add(candidate);
+        }
+
+        const choices = Array.from(choiceSet).sort(() => Math.random() - 0.5);
+        list.push({ expr, answer, choices });
+      }
+      return list;
+    }
+
+    // =========================================================
+    // 2. 作答處理與回傳得分給主視窗
+    // =========================================================
+    const problems = generateProblems(3);
+    let currentIdx = 0;
+    let score = 0;
+    let locked = false;
+
+    const progressEl = document.getElementById("progress");
+    const questionEl = document.getElementById("question-text");
+    const optionsEl = document.getElementById("options-box");
+    const feedbackEl = document.getElementById("feedback");
+
+    function renderQuestion() {
+      locked = false;
+      feedbackEl.textContent = "";
+      const p = problems[currentIdx];
+      progressEl.textContent = `第 ${currentIdx + 1} / ${problems.length} 題｜目前得分：${score}`;
+      questionEl.textContent = p.expr;
+      optionsEl.innerHTML = "";
+
+      p.choices.forEach((val) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.textContent = String(val);
+        btn.addEventListener("click", () => handleAnswer(val));
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(chosen) {
+      if (locked) return;
+      locked = true;
+
+      const correct = problems[currentIdx].answer;
+      if (chosen === correct) {
+        score += 1;
+        feedbackEl.style.color = "#198754";
+        feedbackEl.textContent = "答對了！太棒囉！";
+      } else {
+        feedbackEl.style.color = "#dc3545";
+        feedbackEl.textContent = `再接再厲，正確答案是 ${correct}`;
+      }
+
+      currentIdx += 1;
+      setTimeout(() => {
+        if (currentIdx < problems.length) {
+          renderQuestion();
+        } else {
+          progressEl.textContent = `完成挑戰！最終得分：${score} / ${problems.length}`;
+          questionEl.textContent = "準備回到 3D 小鎮...";
+          optionsEl.innerHTML = "";
+          window.parent.postMessage(
+            { type: "math-cleared", score, total: problems.length },
+            "*"
+          );
+        }
+      }, 750);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const idx = ["1", "2", "3", "4"].indexOf(e.key);
+      const btns = optionsEl.querySelectorAll("button");
+      if (idx >= 0 && btns[idx]) {
+        btns[idx].click();
+      }
+    });
+
+    window.focus();
+    renderQuestion();
+  </script>
+</body>
+</html>
